@@ -622,7 +622,7 @@ def plot_pop_size_duration_scan(snr, z_score, pop_sizes, durations,
                 pass
 
     fig = plt.figure(figsize=(10, 2.7))
-    fig.subplots_adjust(hspace=0.3, wspace=0.5, left=0.07, right=0.98, bottom=0.17, top=0.9)
+    fig.subplots_adjust(hspace=0.3, wspace=0.6, left=0.07, right=0.99, bottom=0.17, top=0.9)
 
     if psd_net is not None:
         ax_psd = fig.add_subplot(1, 4, 1, xlabel="frequency (Hz)", ylabel="PSD (|firing rate|²/Hz)")
@@ -631,8 +631,8 @@ def plot_pop_size_duration_scan(snr, z_score, pop_sizes, durations,
 
 
     ax = fig.add_subplot(1, 4, 2)
-    ax_pop_size = fig.add_subplot(1, 4, 3, xlabel="number of neurons", ylabel="SNR")
-    ax_duration = fig.add_subplot(1, 4, 4, xlabel="duration (s)", ylabel="SNR")
+    ax_pop_size = fig.add_subplot(1, 4, 3, xlabel="number of neurons", ylabel="SNR", xticks=[1e2, 1e3, 1e4])
+    ax_duration = fig.add_subplot(1, 4, 4, xlabel="duration (s)", ylabel="SNR", xticks=[1e1, 1e2, 1e3])
 
     #fig, axes = plt.subplots(1, 2, figsize=(10, 4.4))
     # for ax, (matrix, title, levels) in zip(axes, panels):
@@ -677,6 +677,8 @@ def plot_pop_size_duration_scan(snr, z_score, pop_sizes, durations,
     mark_subplots([ax_psd, ax, ax_pop_size, ax_duration], ypos=1.05, xpos=-0.05)
     for ax in [ax_psd, ax, ax_pop_size, ax_duration]:
         _apply_nb_style(ax)
+
+    ax_duration.set_xticks([1e0, 1e1, 1e2, 1e3])
     os.makedirs("figures", exist_ok=True)
     fig.savefig(join("figures", save_name), dpi=150)
     print(f"Saved figure to '{save_name}'")

@@ -801,10 +801,12 @@ def plot_results(results, sim_params, tlim=(5, 6), max_f=2200,
     #     print(f"Single-cell presynaptic drive SNR @ {stim_freq:.0f} Hz: {snr_pre['snr_peak_ratio']:.2f}")
 
     # pre_psds = np.mean(pre_psds, axis=0)
+    t_B = B["times"] / 1000
+    tmask_B = (t_B > tlim[0]) & (t_B < tlim[1])
 
-    b_ = B["Vm"][tmask]
+    b_ = B["Vm"][tmask_B]
     b_ -= np.mean(b_)
-    ax_vm.plot(t_, b_ / vm_norm - 4, 'r', lw=0.6)
+    ax_vm.plot(t_B[tmask_B], b_ / vm_norm - 4, 'r', lw=0.6)
 
     ax_vm.plot([tlim[-1] + 0.0025, tlim[-1] + 0.0025], [0, -1], c='k', clip_on=False)
     ax_vm.text(tlim[-1]+ 0.0025, -0.5, f"{vm_norm}\nmV" , ha="left", va="center")
@@ -1406,6 +1408,9 @@ def plot_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
         fr = [snr[d]["firing_rate"] for d in dVm_values]
         ax_fr.plot(dVm_values, fr, color="k", marker="o", linestyle="-")
 
+        print("=============")
+        print(f"Target: {target_label}")
+        print("postsynaptic FR: ", fr)
 
         # Column 3: band-integrated SNR against a fixed reference bandwidth
         snr_label = (f"SNR (B$_\\mathrm{{ref}}$ = {ref_bandwidth:g} Hz)"
@@ -1436,8 +1441,10 @@ def plot_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
         z_fr_carrier = [snr[d]["z_fr_carrier"] for d in dVm_values]
         ax_z.plot(dVm_values, z_fr_beat, color="k", marker="o", linestyle="-")
         ax_z.plot(dVm_values, z_fr_carrier, color="gray", marker="o", linestyle="-")
-
-        print(dVm_values, z_fr_beat)
+        ax_z.axhline(y=3, color="gray", linestyle="--")
+        print("dVm: ", dVm_values)
+        print("z-score, beat: ", z_fr_beat)
+        print("z-score, carrier: ", z_fr_carrier)
 
         # Keep the y tick labels in every row, even though the y-axes are shared.
         for ax_ in (ax_pre, ax_fr, ax_snr, ax_z):
@@ -1473,7 +1480,7 @@ if __name__ == "__main__":
 
     # Set to True to only plot the postsynaptic SNR as a function of
     # target_stim_dVm for all already simulated values (no new simulation).
-    snr_vs_dVm_only = False
+    snr_vs_dVm_only = True
 
     if snr_vs_dVm_only:
         for g in [4.0]:
@@ -1530,7 +1537,7 @@ if __name__ == "__main__":
                     seed=3,
                     pop_size=10000,
                     sim_time=1000e3,
-                    force_rerun=True,
+                    force_rerun=False,
                     save_Vm=True,
                     save_dir="results",
                 )
