@@ -1,4 +1,7 @@
 
+"""
+Script for making Figure S2.
+"""
 import os
 import sys
 import numpy as np
@@ -98,7 +101,6 @@ make_passive = True
 
 model_id = 626170736
 
-cell_name = "hay"
 cell_name = f"allen_{model_id}"
 
 allen_folder = "allen_cell_models"           # .../brainsignals/cell_models/allen

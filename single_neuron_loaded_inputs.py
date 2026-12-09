@@ -1,4 +1,6 @@
-"""Single-neuron simulation driven by spiking data from an unconnected population.
+"""
+Script for making Figure 4
+Single-neuron simulation driven by spiking data from an unconnected population.
 
 The spike trains produced by ``unconnected_pop_TI.py``
 (``run_network_simulation``) are replayed into a single postsynaptic neuron B

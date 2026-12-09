@@ -1,4 +1,6 @@
-"""Feed-forward network with a balanced excitatory/inhibitory presynaptic
+"""
+Script for making Figure S4, and generating the data for Figure 4.
+Feed-forward network with a balanced excitatory/inhibitory presynaptic
 population, built on the single-cell model in single_cell_simulations.py.
 
 This is a variant of network_simulations.py with an unconnected presynaptic

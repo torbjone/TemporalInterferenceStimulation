@@ -1,3 +1,7 @@
+"""
+Single cell simulations for making Figure 1
+"""
+
 import os
 import sys
 import pickle
@@ -1372,7 +1376,7 @@ def plot_combined_single_cell_examples(fig_1_list, max_f=2200, tlim=[6, 6.2],
             labels.append(sim_name)
         y_lo = band_lo + row * slot
         ax_vm.vlines(results["spike_times"] / 1000, y_lo, y_lo + 0.8 * slot,
-                     color=color, lw=2)
+                     color=color, lw=3)
 
         # --- Bottom-left: Vm PSD ---------------------------------------------
         if have_vm:
@@ -1489,9 +1493,9 @@ def plot_combined_single_cell_examples(fig_1_list, max_f=2200, tlim=[6, 6.2],
 
 def plot_compare_Vms(sim_list):
 
-    tlim = [3800, 4200]
+    tlim = [3850, 4150]
 
-    tlim_1 = [3826, 3876]
+    tlim_1 = [4026, 4076]
     tlim_2 = [4087., 4088.5]
 
     fig = plt.figure(figsize=[12, 8])
@@ -1536,7 +1540,7 @@ def plot_compare_Vms(sim_list):
             ax1.plot([t, t], [-48 + row * 3, -46 + row * 3],
                         linestyle="-", linewidth=2., c=clrs[row], clip_on=False)
 
-    ax1.legend(frameon=False, ncol=1, loc=(0.5,0.8))
+    ax1.legend(frameon=False, ncol=1, loc=(0.25,0.9))
     simplify_axes([ax1, ax2, ax3])
     # mark_subplots(ax1, "A", xpos=-0.05, ypos=1.03)
     mark_subplots([ax1, ax2, ax3], "ABC", xpos=-0.05, ypos=1.06)
@@ -1824,12 +1828,12 @@ if __name__ == "__main__":
     # independent of df (see calculate_band_snr_and_zscore).
     freq_resolution = None #0.005
     band_halfwidth = None #0.05
-    plot_combined_single_cell_examples(fig_1_list,
-                                      freq_resolution=freq_resolution,
-                                      band_halfwidth=band_halfwidth,
-                                      firing_rate_bin_size=dt,
-                                      tlim = [3.800, 4.200],
-                                      psd_segments=4,
-                                      save_name=f"Fig1_combined_df{freq_resolution}_band{band_halfwidth}.pdf")
+    # plot_combined_single_cell_examples(fig_1_list,
+    #                                   freq_resolution=freq_resolution,
+    #                                   band_halfwidth=band_halfwidth,
+    #                                   firing_rate_bin_size=dt,
+    #                                   tlim = [3.850, 4.150],
+    #                                   psd_segments=4,
+    #                                   save_name=f"Fig1_combined_df{freq_resolution}_band{band_halfwidth}.pdf")
 
-    # plot_compare_Vms(fig_1_list)
+    plot_compare_Vms(fig_1_list)

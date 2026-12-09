@@ -1,4 +1,6 @@
-"""Parameter scan over stimulation strength (target_stim_dVm) and noise level
+"""
+Parameter scan for making Figure 2 (top row)
+Parameter scan over stimulation strength (target_stim_dVm) and noise level
 (noise_level_Vm) for the single-cell model in single_cell_simulations.py.
 
 The stimulus is a two-frequency (temporal-interference) drive with carriers at

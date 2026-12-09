@@ -1,4 +1,6 @@
-"""Toy demo: a single iaf_psc_alpha neuron driven by synaptic input whose
+"""
+Script for making Figure 3
+Toy demo: a single iaf_psc_alpha neuron driven by synaptic input whose
 rate is locked to two frequencies (by default 20 Hz and 2000 Hz).
 
 Each input frequency f has its own sinusoidal_poisson_generator, i.e. an

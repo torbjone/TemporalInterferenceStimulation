@@ -1,4 +1,6 @@
-"""Parameter scan over carrier frequency and beat frequency (the analysis
+"""
+Parameter scan for making Figure 2 (bottom row)
+Parameter scan over carrier frequency and beat frequency (the analysis
 frequency) for the single-cell model in single_cell_simulations.py.
 
 This is a variant of single_cell_param_scan.py. There the stimulation strength
