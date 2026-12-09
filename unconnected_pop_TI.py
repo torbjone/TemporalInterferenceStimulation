@@ -3,8 +3,8 @@ Script for making Figure S4, and generating the data for Figure 4.
 Feed-forward network with a balanced excitatory/inhibitory presynaptic
 population, built on the single-cell model in single_cell_simulations.py.
 
-This is a variant of network_simulations.py with an unconnected presynaptic
-population. All neurons are driven by the *same* common
+The presynaptic population is unconnected: there are no recurrent synapses
+between its neurons. All neurons are driven by the *same* common
 temporal-interference stimulus (the sine) and by individual noise (same
 amplitude, independent realisation per neuron).
 

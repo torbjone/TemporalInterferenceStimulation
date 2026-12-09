@@ -4,8 +4,7 @@ Single-neuron simulation driven by spiking data from an unconnected population.
 
 The spike trains produced by ``unconnected_pop_TI.py``
 (``run_network_simulation``) are replayed into a single postsynaptic neuron B
-through a balanced E/I synapse arrangement identical to
-``network_simulations_ei.py``:
+through a balanced E/I synapse arrangement:
 
   - 80 % of the population neurons are treated as excitatory (weight +w),
   - 20 % as inhibitory (weight -inh_weight_factor * w).

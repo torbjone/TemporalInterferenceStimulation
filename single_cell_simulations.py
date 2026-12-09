@@ -1,5 +1,11 @@
 """
-Single cell simulations for making Figure 1
+Single cell simulations for making Figure 1, Figure S1 and Figure S3
+
+Figure 1:  plot_combined_single_cell_examples (Fig1_combined_alt_3.pdf)
+Figure S1: the per-simulation panels made by plot_single_cell_results for
+           sim_params_S1, sim_params_S2 and sim_params_S3, combined by hand
+           into supplementary/single_cell_inputs.pdf
+Figure S3: plot_compare_Vms (vm_compare.pdf)
 """
 
 import os
@@ -1029,7 +1035,11 @@ def plot_single_cell_results(results, sim_params,
     produces the membrane-potential trace and (zoomed) PSD panels, saving the
     figure to a PNG named after the simulation. Simulation-defining values
     that are not part of `results` (sim_time, V_th, resolution, sim_name) are
-    read from `sim_params`."""
+    read from `sim_params`.
+
+    The panels of Figure S1 were made with this function (for sim_params_S1,
+    sim_params_S2 and sim_params_S3) and combined by hand into
+    supplementary/single_cell_inputs.pdf."""
 
     print("Plotting single cell results...")
     sim_time = sim_params["sim_time"]

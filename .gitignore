@@ -4,10 +4,19 @@ venv/
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
-.ipynb_checkpoints/
-__pycache__/
-*.py[cod]
+.idea/
 results/
+figures/
 *.png
 *.pdf
+*.svg
 *.npy
+*.log
+
+# The manuscript is kept in its own, separate git repository
+manuscript/
+
+# NEURON compiled mechanisms and downloaded Allen cell models
+x86_64/
+allen_cell_models/*
+!allen_cell_models/remove_axon.hoc
