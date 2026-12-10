@@ -1,5 +1,6 @@
 """
-Script for making Figure S4, and generating the data for Figure 4.
+Script for making Figure S4 (run make_figure_S4.py), and generating the data
+for Figure 4.
 Feed-forward network with a balanced excitatory/inhibitory presynaptic
 population, built on the single-cell model in single_cell_simulations.py.
 

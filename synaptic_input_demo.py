@@ -1,5 +1,5 @@
 """
-Script for making Figure 3
+Script for making Figure 3 (run make_figure_3.py)
 Toy demo: a single iaf_psc_alpha neuron driven by synaptic input whose
 rate is locked to two frequencies (by default 20 Hz and 2000 Hz).
 
@@ -15,9 +15,9 @@ replayed through spike_generators in every simulation, so the synaptic input
 times are identical across all cases. The cases are:
 
     reference : single fixed delay, no Vm noise, no spikes (tau_syn = 2 ms)
-    delay_std : 1 ms std on the synaptic delays
+    delay_std : 0.25 ms std on the synaptic delays
     Vm noise  : 0.05 mV std noise on the membrane potential
-    spikes    : spike threshold lowered to -50 mV (occasional spikes)
+    spikes    : spike threshold lowered to -50 mV (one spikes)
 
 each differing from the reference by exactly one modification.
 
@@ -412,8 +412,7 @@ def plot_synaptic_input_results(case_results, input_freqs, resolution,
             for f in input_freqs:
                 snr = calculate_non_welch_snr_and_zscore(freqs, psd, f, freq_window=snr_window)
                 snr_text.append(f"SNR({f:.0f} Hz): {snr['snr_peak_ratio']:.1f}")
-                print(f"{label} | {name} | SNR @ {f:.0f} Hz: {snr['snr_peak_ratio']:.2f} "
-                      f"(z-score {snr['z_score']:.1f})")
+                print(f"{label} | {name} | SNR @ {f:.0f} Hz: {snr['snr_peak_ratio']:.2f} ")
             ax.text(0.99, 0.97, "\n".join(snr_text), transform=ax.transAxes,
                     ha="right", va="top", fontsize=7,
                     bbox=dict(facecolor="white", edgecolor="none", pad=1))
@@ -463,7 +462,7 @@ if __name__ == "__main__":
     cases = [
         ("clean reference", {}),
         ("synaptic delay std = 0.25 ms", {"syn_delay_std": 0.25}),
-        (r"$V_{\rm m}$ noise = 0.1 mV", {"noise_level_Vm": 0.1}),
+        (r"$V_{\rm m}$ noise = 0.05 mV", {"noise_level_Vm": 0.05}),
         (r"with spikes", {"V_th": -50.}),
     ]
 

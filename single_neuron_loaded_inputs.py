@@ -1,5 +1,5 @@
 """
-Script for making Figure 4
+Script for making Figure 4 (run make_figure_4.py)
 Single-neuron simulation driven by spiking data from an unconnected population.
 
 The spike trains produced by ``unconnected_pop_TI.py``
@@ -1252,7 +1252,8 @@ def plot_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
                                 w=4.5, g=4.0, stim_target="compare", save_dir="results",
                                 firing_rate_bin_size=None, use_welch=True,
                                 welch_segments=4, freq_window=5,
-                                plot_Vm=False, force_recompute=False):
+                                plot_Vm=False, force_recompute=False,
+                                save_name=None):
     """Plot the postsynaptic firing rate SNR, postsynaptic firing rate, and
     presynaptic E/I population firing rates at the beat frequency as a function
     of ``target_stim_dVm`` for all already simulated values.
@@ -1264,6 +1265,9 @@ def plot_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
         "E": plot only runs where E cells are stimulated.
         "I": plot only runs where I cells are stimulated.
         "compare" or ["both", "E", "I"]: plot all available conditions on the same figure.
+    save_name : str, optional
+        File name of the saved figure (inside `figures/`). Defaults to a name
+        built from the simulation parameters.
     """
     if stim_target == "compare":
         targets = ["both", "E", "I"]
@@ -1400,10 +1404,13 @@ def plot_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
     simplify_axes(fig.axes)
     mark_subplots(fig.axes, ypos=1.05)
     os.makedirs("figures", exist_ok=True)
-    target_tag = "_".join(valid_targets) if len(valid_targets) > 1 else valid_targets[0]
-    out_name = join("figures",
-                    f"snr_vs_target_stim_dVm_{target_tag}_{noise_type}_{noise_level_Vm}_"
-                    f"{carrier_f}_{beat_f}_dt{dt}w{w}_g{g}.pdf")
+    if save_name is None:
+        target_tag = ("_".join(valid_targets) if len(valid_targets) > 1
+                      else valid_targets[0])
+        save_name = (f"snr_vs_target_stim_dVm_{target_tag}_{noise_type}_"
+                     f"{noise_level_Vm}_{carrier_f}_{beat_f}_dt{dt}w{w}_"
+                     f"g{g}.pdf")
+    out_name = join("figures", save_name)
     plt.savefig(out_name, dpi=150)
     print(f"Saved figure to '{out_name}'")
     return fig

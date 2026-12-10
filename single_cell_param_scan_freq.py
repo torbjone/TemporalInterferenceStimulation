@@ -1,5 +1,5 @@
 """
-Parameter scan for making Figure 2 (bottom row)
+Parameter scan for making Figure 2, panels D-F (run make_figure_2.py)
 Parameter scan over carrier frequency and beat frequency (the analysis
 frequency) for the single-cell model in single_cell_simulations.py.
 

@@ -1,11 +1,13 @@
 """
 Single cell simulations for making Figure 1, Figure S1 and Figure S3
 
-Figure 1:  plot_combined_single_cell_examples (Fig1_combined_alt_3.pdf)
-Figure S1: the per-simulation panels made by plot_single_cell_results for
-           sim_params_S1, sim_params_S2 and sim_params_S3, combined by hand
-           into supplementary/single_cell_inputs.pdf
-Figure S3: plot_compare_Vms (vm_compare.pdf)
+Figure 1:  the four simulations of fig1_sim_params, combined into
+           Fig1_combined_alt_3.pdf by make_figure_1.py
+           (plot_combined_single_cell_examples)
+Figure S1: the five simulations of figS1_sim_params, combined into
+           single_cell_inputs.pdf by make_figure_S1.py
+Figure S3: the same four simulations as Figure 1, combined into
+           vm_compare.pdf by make_figure_S3.py (plot_compare_Vms)
 """
 
 import os
@@ -726,9 +728,9 @@ def plot_single_cell_results(results, sim_params,
     that are not part of `results` (sim_time, V_th, resolution, sim_name) are
     read from `sim_params`.
 
-    The panels of Figure S1 were made with this function (for sim_params_S1,
-    sim_params_S2 and sim_params_S3) and combined by hand into
-    supplementary/single_cell_inputs.pdf."""
+    This is the per-simulation diagnostic plot. The membrane-potential panels
+    of Figure S1 were originally taken from it; Figure S1 is now made in one
+    step by make_figure_S1.py."""
 
     print("Plotting single cell results...")
     sim_time = sim_params["sim_time"]
@@ -1176,7 +1178,11 @@ def plot_compare_Vms(sim_list):
     ax3 = fig.add_subplot(224, ylim=[-52, -49.5],
                           xlabel="time (ms)",  ylabel=r"$V_{\rm m}$ (mV)",
                           xlim=tlim_2)
-    clrs = ["C0", "C1", "C2", "C4"]
+
+    n = len(sim_list)
+
+    cmap = plt.get_cmap("tab10")
+    clrs = [cmap(i % 10) for i in range(n)]
 
     # ax3.axhline(y=-50, c='gray', ls='--')
 
@@ -1215,90 +1221,57 @@ def plot_compare_Vms(sim_list):
     fig.savefig(join("figures", "vm_compare.pdf"))
 
 
-if __name__ == "__main__":
+def fig1_sim_params(dt=0.025, noise_type="ou", noise_level_Vm=5.,
+                    carrier_f=2000., beat_f=20., force_rerun=False):
+    """The four simulations shown in Figure 1 (and Figure S3), as a list of
+    keyword-argument dicts for run_single_cell_simulation:
 
-    dt = 0.025
-    force_rerun = False
-    welch_segments = 4
-    # noise_type = "multisine"
-    # noise_type = "gaussian"
-    # noise_type = "syn_noise"
-    noise_type = "ou"
+        0: noise only
+        1: noise and beat-frequency (20 Hz) stimulation
+        2: noise and carrier-frequency (2000 Hz) stimulation
+        3: noise and TI stimulation (2000 and 2020 Hz)
 
-    noise_level_Vm = 5.
-
-    carrier_f = 2000.
-    beat_f = 20.
-
-    sim_params_1ABC = dict(
-        sim_time=5000e3,
-        target_stim_dVm=0.0,
-        f_values=[beat_f],
-        noise_level_Vm=noise_level_Vm,
-        seed=2,
-        V_th=-50.,
-        resolution=dt,
-        sim_name=f"Fig1A-C_dt:{dt}_{carrier_f}_{beat_f}_{noise_type}",
-        force_rerun=force_rerun,
-        description="only noise",
-        save_Vm="full",
-        noise_type = noise_type,
-    )
-
-    sim_params_noisy = dict(
+    All four are 5000 s long, with a 0.3 mV target stimulation amplitude per
+    sinusoid. Used by make_figure_1.py and make_figure_S3.py."""
+    common = dict(
         sim_time=5000e3,
         target_stim_dVm=0.3,
-        f_values=[beat_f],
-        noise_level_Vm=15,
+        noise_level_Vm=noise_level_Vm,
         seed=2,
         V_th=-50.,
         resolution=dt,
-        sim_name=f"Fig_noisy_dt:{dt}_{carrier_f}_{beat_f}_{noise_type}",
         force_rerun=force_rerun,
-        description="noisy",
-        save_Vm="full",
-        noise_type = noise_type,
-    )
-
-
-    sim_params_S0 = dict(
-        sim_time=10e3,
-        target_stim_dVm=0.0,
-        f_values=[beat_f],
-        noise_level_Vm=noise_level_Vm,
-        seed=2,
-        V_th=-00.,
-        resolution=dt,
-        sim_name=f"FigS0_dt:{dt}_{carrier_f}_{beat_f}_{noise_type}",
-        force_rerun=force_rerun,
-        description="only noise - high spike threshold",
         save_Vm="full",
         noise_type=noise_type,
     )
+    name = f"dt:{dt}_{carrier_f}_{beat_f}_{noise_type}"
+    return [
+        dict(common, f_values=[beat_f], target_stim_dVm=0.0,
+             sim_name=f"Fig1A-C_{name}", description="only noise"),
+        dict(common, f_values=[beat_f],
+             sim_name=f"Fig1D-F_{name}",
+             description=f"{int(beat_f)} Hz stimulation"),
+        dict(common, f_values=[carrier_f],
+             sim_name=f"Fig1G-I_{name}",
+             description=f"{int(carrier_f)} Hz stimulation"),
+        dict(common, f_values=[carrier_f, carrier_f + beat_f],
+             sim_name=f"Fig1J-L_{name}", description="TI stimulation"),
+    ]
 
 
-    sim_params_S0_syn = dict(
-        sim_time=100e3,
-        target_stim_dVm=0.0,
-        f_values=[beat_f],
-        noise_level_Vm=noise_level_Vm,
-        noise_type="syn_noise",
-        syn_n_ex=800,
-        syn_rate=10.,
-        syn_ampl=0.,
-        syn_freq=beat_f,
-        tau_syn=2.,
-        seed=2,
-        V_th=-50.,
-        resolution=dt,
-        sim_name=f"FigS0_dt:{dt}_{carrier_f}_{beat_f}_syn_noise",
-        force_rerun=force_rerun,
-        description="only synaptic noise - high spike threshold",
-        save_Vm="full",
-    )
+def figS1_sim_params(dt=0.025, noise_type="ou", noise_level_Vm=5., tau_ou=5.,
+                     carrier_f=2000., beat_f=20., force_rerun=False):
+    """The five simulations shown in Figure S1, as a list of keyword-argument
+    dicts for run_single_cell_simulation:
 
-    tau_ou = 5.
-    sim_params_S0_ou = dict(
+        0: OU noise only, high spike threshold (no spikes)
+        1: OU noise only, normal spike threshold (-50 mV, spiking)
+        2: beat-frequency (20 Hz) stimulation, no noise
+        3: carrier-frequency (2000 Hz) stimulation, no noise
+        4: TI stimulation (2000 and 2020 Hz), no noise
+
+    Used by make_figure_S1.py."""
+    noise_common = dict(
         sim_time=1000e3,
         target_stim_dVm=0.0,
         f_values=[beat_f],
@@ -1306,152 +1279,55 @@ if __name__ == "__main__":
         noise_type="ou",
         tau_ou=tau_ou,
         seed=2,
-        V_th=-20.,
         resolution=dt,
-        sim_name=f"FigS0_dt:{dt}_ou_tau:{tau_ou}",
         force_rerun=force_rerun,
-        description="only OU noise - high spike threshold",
         save_Vm="full",
     )
-    sim_params_S0_gauss = dict(
-        sim_time=1000e3,
-        target_stim_dVm=0.0,
-        f_values=[beat_f],
-        noise_level_Vm=noise_level_Vm,
-        noise_type="gaussian",
-        seed=2,
-        V_th=-20.,
-        resolution=dt,
-        sim_name=f"FigS0_dt:{dt}_gaussian",
-        force_rerun=force_rerun,
-        description="only gaussian noise - high spike threshold",
-        save_Vm="full",
-    )
-
-
-    sim_params_S1 = dict(
+    stim_common = dict(
         sim_time=10e3,
         target_stim_dVm=0.3,
-        f_values=[beat_f],
         noise_level_Vm=0.,
         seed=2,
         V_th=-50.,
         resolution=dt,
-        sim_name=f"FigS1_dt:{dt}_{carrier_f}_{beat_f}_{noise_type}",
-        force_rerun=force_rerun,
-        description="only beat stimulation",
-        save_Vm="full",
-        noise_type=noise_type,
-    )
-
-    sim_params_1DEF = dict(
-        sim_time=5000e3,
-        target_stim_dVm=0.3,
-        f_values=[beat_f],
-        noise_level_Vm=noise_level_Vm,
-        seed=2,
-        V_th=-50.,
-        resolution=dt,
-        sim_name=f"Fig1D-F_dt:{dt}_{carrier_f}_{beat_f}_{noise_type}",
-        force_rerun=force_rerun,
-        description="20 Hz stimulation",
-        save_Vm="full",
-        noise_type=noise_type,
-    )
-
-    sim_params_S2 = dict(
-        sim_time=10e3,
-        target_stim_dVm=0.3,
-        f_values=[carrier_f],
-        noise_level_Vm=0.,
-        seed=2,
-        V_th=-50.,
-        resolution=dt,
-        sim_name=f"FigS2_dt:{dt}_{carrier_f}_{beat_f}_{noise_type}",
-        description="carrier stimulation, no noise",
         force_rerun=force_rerun,
         save_Vm="full",
         noise_type=noise_type,
     )
+    name = f"dt:{dt}_{carrier_f}_{beat_f}_{noise_type}"
+    return [
+        dict(noise_common, V_th=-20., sim_name=f"FigS0_dt:{dt}_ou_tau:{tau_ou}",
+             description="only OU noise - high spike threshold"),
+        dict(noise_common, V_th=-50.,
+             sim_name=f"FigS0_dt:{dt}_ou_tau:{tau_ou}_spikes",
+             description="only OU noise - normal spike threshold"),
+        dict(stim_common, f_values=[beat_f], sim_name=f"FigS1_{name}",
+             description="only beat stimulation"),
+        dict(stim_common, f_values=[carrier_f], sim_name=f"FigS2_{name}",
+             description="carrier stimulation, no noise"),
+        dict(stim_common, f_values=[carrier_f, carrier_f + beat_f],
+             sim_name=f"FigS3b_{name}", description="TI stimulation, no noise"),
+    ]
 
-    sim_params_1GHI = dict(
-        sim_time=5000e3,
-        target_stim_dVm=0.3,
-        f_values=[carrier_f],
-        noise_level_Vm=noise_level_Vm,
-        seed=2,
-        V_th=-50.,
-        resolution=dt,
-        sim_name=f"Fig1G-I_dt:{dt}_{carrier_f}_{beat_f}_{noise_type}",
-        force_rerun=force_rerun,
-        description=f"{int(carrier_f)} Hz stimulation",
-        save_Vm="full",
-        noise_type=noise_type,
-    )
 
-    sim_params_S3 = dict(
-        sim_time=10e3,
-        target_stim_dVm=0.3,
-        f_values=[carrier_f, carrier_f + beat_f],
-        noise_level_Vm=0.,
-        seed=2,
-        V_th=-50.,
-        resolution=dt,
-        sim_name=f"FigS3b_dt:{dt}_{carrier_f}_{beat_f}_{noise_type}",
-        description="TI stimulation, no noise",
-        force_rerun=force_rerun,
-        save_Vm="full",
-        noise_type=noise_type,
-    )
+if __name__ == "__main__":
+    # The manuscript figures are made by the make_figure_*.py scripts:
+    #   Figure 1  : make_figure_1.py  (plot_combined_single_cell_examples)
+    #   Figure S1 : make_figure_S1.py
+    #   Figure S3 : make_figure_S3.py (plot_compare_Vms)
+    # Running this file instead makes the per-simulation diagnostic plots of
+    # the five Figure S1 simulations.
+    dt = 0.025
+    welch_segments = 4
 
-    sim_params_1JKL = dict(
-        sim_time=5000e3,
-        target_stim_dVm=0.3,
-        f_values=[carrier_f, carrier_f + beat_f],
-        noise_level_Vm=noise_level_Vm,
-        seed=2,
-        V_th=-50.,
-        resolution=dt,
-        sim_name=f"Fig1J-L_dt:{dt}_{carrier_f}_{beat_f}_{noise_type}",
-        force_rerun=force_rerun,
-        description="TI stimulation",
-        save_Vm="full",
-        noise_type=noise_type,
-    )
+    for sim_params in figS1_sim_params(dt=dt):
+        results = run_single_cell_simulation(**sim_params)
+        if sim_params["sim_name"].startswith("FigS2"):
+            tlim = [5, 5.01]
+        elif sim_params["sim_name"].startswith("FigS3b"):
+            tlim = [5, 5.05]
+        else:
+            tlim = [3.8, 4.2]
 
-    sim_params_weak = dict(
-        sim_time=3000e3,
-        target_stim_dVm=0.1,
-        f_values=[carrier_f, carrier_f + beat_f],
-        noise_level_Vm=noise_level_Vm,
-        seed=2,
-        V_th=-50.,
-        resolution=dt,
-        sim_name=f"Fig_weak-L_dt:{dt}_{carrier_f}_{beat_f}_{noise_type}_0.3",
-        force_rerun=force_rerun,
-        description="TI stimulation",
-        save_Vm="full",
-        noise_type=noise_type,
-    )
-
-    sim_params_list = [sim_params_S0_ou, sim_params_S1, sim_params_S2, sim_params_S3]
-    fig_1_list = [sim_params_1ABC, sim_params_1DEF, sim_params_1GHI, sim_params_1JKL]
-
-    for sim_params in sim_params_list + fig_1_list:
-       results = run_single_cell_simulation(**sim_params)
-       if sim_params["sim_name"].startswith("FigS2"):
-           tlim = [5, 5.01]
-       elif sim_params["sim_name"].startswith("FigS3b"):
-           tlim = [5, 5.05]
-       else:
-           tlim = [3.8, 4.2]
-
-       plot_single_cell_results(results, sim_params, use_welch=True,
-                                welch_segments=welch_segments, tlim=tlim)
-
-    plot_combined_single_cell_examples(fig_1_list,
-                                      firing_rate_bin_size=dt,
-                                      tlim = [3.850, 4.150],
-                                      psd_segments=4,
-                                      save_name="Fig1_combined.pdf")
-    plot_compare_Vms(fig_1_list)
+        plot_single_cell_results(results, sim_params, use_welch=True,
+                                 welch_segments=welch_segments, tlim=tlim)
