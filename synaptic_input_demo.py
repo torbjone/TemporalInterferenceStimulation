@@ -39,7 +39,7 @@ from single_cell_simulations import (
     find_noise_std,
     calculate_non_welch_snr_and_zscore,
     simplify_axes,
-    _apply_nb_style
+    _apply_nb_style, mark_subplots
 )
 
 CUTOFF = 1000  # ms of initial transient discarded from the recordings
@@ -292,6 +292,7 @@ def run_synaptic_input_simulation(inputs,
     events = multimeter.get("events")
     V_m = events["V_m"]
 
+    print("Total number of spikes:", len(ts))
     results = {
         "tau_syn": tau_syn,
         "syn_weight_eff": syn_weight_eff,
@@ -340,8 +341,8 @@ def plot_synaptic_input_results(case_results, input_freqs, resolution,
     n_cases = len(case_results)
     plt.close("all")
     fig = plt.figure(figsize=(11, 2.0 * (n_cases + 1)))
-    gs = fig.add_gridspec(n_cases + 1, 2, hspace=0.7, wspace=0.25,
-                          left=0.08, right=0.98, top=0.95, bottom=0.05)
+    gs = fig.add_gridspec(n_cases + 1, 2, hspace=0.7, wspace=0.2,
+                          left=0.07, right=0.99, top=0.98, bottom=0.05)
 
     # --- Top row: Vm of all cases ---------------------------------------------
     ax_vm = fig.add_subplot(gs[0, :], xlabel="time (s)", ylabel=r"$V_{\rm m}$ (mV)",
@@ -386,7 +387,7 @@ def plot_synaptic_input_results(case_results, input_freqs, resolution,
             ymax = ax_vm.get_ylim()[1]
             ax_vm.vlines(sp, ymax - 2, ymax, color=colors[i], lw=1.5)
     ax_vm.legend(fontsize=7, frameon=False, ncol=n_cases, loc="lower center",
-                 bbox_to_anchor=(0.5, 1.12))
+                 bbox_to_anchor=(0.5, 0.97))
 
     # --- PSD rows -------------------------------------------------------------
     for i, (label, _) in enumerate(case_results):
@@ -418,6 +419,7 @@ def plot_synaptic_input_results(case_results, input_freqs, resolution,
                     bbox=dict(facecolor="white", edgecolor="none", pad=1))
 
     simplify_axes(fig.axes)
+    mark_subplots(fig.axes, xpos=-0.05, ypos=1.01)
     os.makedirs("figures", exist_ok=True)
     out_name = join("figures", f"{fig_name}.pdf")
     plt.savefig(out_name, dpi=150)
@@ -433,8 +435,8 @@ if __name__ == "__main__":
     input_params = dict(
         sim_time=sim_time,
         input_freqs=(20.0, 2000.0),
-        input_rate=(10.0, 0.0),
-        input_ampl=(5.0, 50.0),
+        input_rate=(10.0, 10.0),
+        input_ampl=(5.0, 5.0),
         n_inputs=50,
         seed=2,
         resolution=dt,
@@ -460,9 +462,8 @@ if __name__ == "__main__":
     # Each case is the reference with one individual modification.
     cases = [
         ("clean reference", {}),
-        #(r"$\tau_{\rm syn}$ = 2 ms", {"tau_syn": 2.0}),
-        ("synaptic delay std = 0.25 ms", {"syn_delay_std": 1}),
-        (r"$V_{\rm m}$ noise = 0.05 mV", {"noise_level_Vm": 0.05}),
+        ("synaptic delay std = 0.25 ms", {"syn_delay_std": 0.25}),
+        (r"$V_{\rm m}$ noise = 0.1 mV", {"noise_level_Vm": 0.1}),
         (r"with spikes", {"V_th": -50.}),
     ]
 
