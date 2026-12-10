@@ -17,7 +17,6 @@ Results are cached to a pickle file. Pass ``force_rerun=True`` to discard the
 cache."""
 
 import os
-import sys
 import pickle
 from os.path import join
 
@@ -25,20 +24,14 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.signal import welch
 
-from matplotlib.colors import LogNorm
-
 from single_cell_simulations import (
     find_I,
     find_noise_std,
     find_spike_rate,
     return_freq_and_psd,
     calculate_non_welch_snr_and_zscore,
-    calculate_band_snr_and_zscore,
-    welch_psd_fixed_resolution,
-    compute_SNR,
     simplify_axes,
     mark_subplots,
-    _apply_nb_style,
 )
 from unconnected_pop_TI import run_network_simulation as run_pop_simulation
 
@@ -886,23 +879,16 @@ def plot_results(results, sim_params, tlim=(5, 6), max_f=2200,
 
 def _postsynaptic_snr_from_results(results, stim_freqs, firing_rate_bin_size=None,
                                    use_welch=True, welch_segments=4,
-                                   freq_window=5, freq_resolution=0.005,
-                                   band_halfwidth=0.05, ref_bandwidth=0.01):
-    """Return the postsynaptic (neuron B) SNR at `stim_freq`.
+                                   freq_window=5):
+    """Return the postsynaptic (neuron B) SNR at each of `stim_freqs`.
 
-    The SNR is computed from the firing-rate PSD of B.  With
-    `freq_resolution` given (default), the PSD is estimated with a *fixed*
-    frequency resolution (`welch_psd_fixed_resolution`), so df is identical
-    for every target_stim_dVm and every condition, and the spectral line is
-    quantified by the band-integrated measure of
-    `calculate_band_snr_and_zscore`: the reported SNR ('snr_ref') is the line
-    power divided by the noise power in the *fixed* reference bandwidth
-    `ref_bandwidth` (Hz).  Unlike the peak-bin ratio this does not scale with
-    1/df, and unlike 'snr_band_ratio' it is not compressed into 1-2 by the
-    width of the integration band -- but B_ref must be stated in the figure.
-
-    Setting ``freq_resolution=None`` restores the old behaviour (Welch with
-    `welch_segments` segments, peak-bin SNR).
+    The SNR is computed from the firing-rate PSD of B, as the power in the bin
+    nearest the analysis frequency divided by the local median noise level
+    within +/- `freq_window` Hz (`calculate_non_welch_snr_and_zscore`), the
+    same measure as in all other figures. The PSD is a plain (unaveraged)
+    periodogram, or a Welch estimate with `welch_segments` segments if
+    `use_welch` is True; only the unaveraged periodogram gives a calibrated
+    z-score.
 
     If the membrane potential was saved, the Vm SNR is returned as well.
     """
@@ -916,11 +902,7 @@ def _postsynaptic_snr_from_results(results, stim_freqs, firing_rate_bin_size=Non
     print("REDOING")
 
     b_rate, b_bins = find_spike_rate(B["spike_times"], firing_rate_bin_size, sim_time)
-    if freq_resolution is not None:
-        fs = 1000.0 / firing_rate_bin_size
-        freqs_fr, psd_fr = welch_psd_fixed_resolution(
-            b_rate, fs, freq_resolution=freq_resolution)
-    elif use_welch:
+    if use_welch:
         fs = 1000.0 / firing_rate_bin_size
         freqs_fr, psd_fr = welch(b_rate, fs=fs,
                                  nperseg=len(b_rate) // welch_segments,
@@ -930,29 +912,15 @@ def _postsynaptic_snr_from_results(results, stim_freqs, firing_rate_bin_size=Non
         freqs_fr, psd_fr = return_freq_and_psd(b_bins, b_rate)
         psd_fr = psd_fr[0]
 
-    if freq_resolution is not None:
-
-        snr_fr_beat = calculate_band_snr_and_zscore(
-            freqs_fr, psd_fr, stim_freqs[0], band_halfwidth=band_halfwidth,
-            freq_window=freq_window, ref_bandwidth=ref_bandwidth)
-        snr_fr_carrier = calculate_band_snr_and_zscore(
-            freqs_fr, psd_fr, stim_freqs[1], band_halfwidth=band_halfwidth,
-            freq_window=freq_window, ref_bandwidth=ref_bandwidth)
-    else:
-
-        snr_fr_beat = calculate_non_welch_snr_and_zscore(freqs_fr, psd_fr, stim_freqs[0],
-                                                   freq_window=freq_window)
-        snr_fr_carrier = calculate_non_welch_snr_and_zscore(freqs_fr, psd_fr, stim_freqs[1],
-                                                         freq_window=freq_window)
-
-        snr_fr_beat["snr_ref"] = snr_fr_beat["snr_peak_ratio"]
-        snr_fr_carrier["snr_ref"] = snr_fr_carrier["snr_peak_ratio"]
+    snr_fr_beat = calculate_non_welch_snr_and_zscore(freqs_fr, psd_fr, stim_freqs[0],
+                                                     freq_window=freq_window)
+    snr_fr_carrier = calculate_non_welch_snr_and_zscore(freqs_fr, psd_fr, stim_freqs[1],
+                                                        freq_window=freq_window)
     out = {
-        "snr_fr_beat": snr_fr_beat["snr_ref"],
+        "snr_fr_beat": snr_fr_beat["snr_peak_ratio"],
         "z_fr_beat": snr_fr_beat["z_score"],
-        "snr_fr_carrier": snr_fr_carrier["snr_ref"],
+        "snr_fr_carrier": snr_fr_carrier["snr_peak_ratio"],
         "z_fr_carrier": snr_fr_carrier["z_score"],
-        # "power_fr": snr_fr.get("excess_power", np.nan),
         "firing_rate": B["firing_rate"],
         # "pre_fr_E": np.nan,
         # "pre_fr_I": np.nan,
@@ -983,28 +951,19 @@ def _postsynaptic_snr_from_results(results, stim_freqs, firing_rate_bin_size=Non
 
     if "Vm" in B:
         fs_vm = 1000.0 / params["resolution"]
-        if freq_resolution is not None:
-            freqs_vm, psd_vm = welch_psd_fixed_resolution(
-                B["Vm"], fs_vm, freq_resolution=freq_resolution)
-        elif use_welch:
+        if use_welch:
             freqs_vm, psd_vm = welch(B["Vm"], fs=fs_vm,
                                      nperseg=len(B["Vm"]) // welch_segments,
                                      noverlap=(len(B["Vm"]) // welch_segments) // 2)
         else:
             freqs_vm, psd_vm = return_freq_and_psd(B["times"], B["Vm"])
             psd_vm = psd_vm[0]
-        if freq_resolution is not None:
-            snr_vm = calculate_band_snr_and_zscore(
-                freqs_vm, psd_vm, stim_freq, band_halfwidth=band_halfwidth,
-                freq_window=freq_window, ref_bandwidth=ref_bandwidth)
-            out["snr_Vm_beat"] = snr_vm["snr_ref"]
-        else:
-            snr_vm_beat = calculate_non_welch_snr_and_zscore(freqs_vm, psd_vm, stim_freqs[0],
-                                                       freq_window=freq_window)
-            out["snr_Vm_beat"] = snr_vm_beat["snr_peak_ratio"]
-            snr_vm_carrier = calculate_non_welch_snr_and_zscore(freqs_vm, psd_vm, stim_freqs[1],
-                                                       freq_window=freq_window)
-            out["snr_Vm_carrier"] = snr_vm_carrier["snr_peak_ratio"]
+        snr_vm_beat = calculate_non_welch_snr_and_zscore(freqs_vm, psd_vm, stim_freqs[0],
+                                                         freq_window=freq_window)
+        out["snr_Vm_beat"] = snr_vm_beat["snr_peak_ratio"]
+        snr_vm_carrier = calculate_non_welch_snr_and_zscore(freqs_vm, psd_vm, stim_freqs[1],
+                                                            freq_window=freq_window)
+        out["snr_Vm_carrier"] = snr_vm_carrier["snr_peak_ratio"]
 
         out["z_Vm_beat"] = snr_vm_beat["z_score"]
         out["z_Vm_carrier"] = snr_vm_carrier["z_score"]
@@ -1214,8 +1173,6 @@ def collect_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
                                    w=4.5, g=4.0, stim_target="both", save_dir="results",
                                    firing_rate_bin_size=None, use_welch=True,
                                    welch_segments=4, freq_window=5,
-                                   freq_resolution=0.005, band_halfwidth=0.05,
-                                   ref_bandwidth=0.01,
                                    cache_name=None, force_recompute=False):
     """Compute the postsynaptic SNR for every already simulated
     ``target_stim_dVm`` and return ``(dVm_values, snr_dict)``.
@@ -1226,11 +1183,7 @@ def collect_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
     import gc
 
     target_tag = f"_{stim_target}" if stim_target not in ("both", "all", "EI", None) else ""
-    if freq_resolution is not None:
-        analysis_tag = (f"_df{freq_resolution}_band{band_halfwidth}"
-                        f"_Bref{ref_bandwidth}")
-    else:
-        analysis_tag = f"_welch{use_welch}:{welch_segments}"
+    analysis_tag = f"_welch{use_welch}:{welch_segments}"
     if cache_name is None:
         cache_name = (f"snr_vs_target_stim_dVm{target_tag}_{noise_type}_{noise_level_Vm}_"
                       f"{carrier_f}_{beat_f}_dt{dt}w{w}_g{g}"
@@ -1271,9 +1224,7 @@ def collect_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
         cache[dVm] = _postsynaptic_snr_from_results(
             saved["results"], stim_freqs,
             firing_rate_bin_size=firing_rate_bin_size, use_welch=use_welch,
-            welch_segments=welch_segments, freq_window=freq_window,
-            freq_resolution=freq_resolution, band_halfwidth=band_halfwidth,
-            ref_bandwidth=ref_bandwidth)
+            welch_segments=welch_segments, freq_window=freq_window)
         updated = True
         print(f"  target_stim_dVm={dVm}: postsynaptic SNR = "
               f"BEAT: {cache[dVm]['snr_fr_beat']:.2f} (z={cache[dVm]['z_fr_beat']:.1f}), "
@@ -1301,8 +1252,6 @@ def plot_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
                                 w=4.5, g=4.0, stim_target="compare", save_dir="results",
                                 firing_rate_bin_size=None, use_welch=True,
                                 welch_segments=4, freq_window=5,
-                                freq_resolution=0.005, band_halfwidth=0.05,
-                                ref_bandwidth=0.01,
                                 plot_Vm=False, force_recompute=False):
     """Plot the postsynaptic firing rate SNR, postsynaptic firing rate, and
     presynaptic E/I population firing rates at the beat frequency as a function
@@ -1340,8 +1289,7 @@ def plot_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
                 stim_target=target, save_dir=save_dir,
                 firing_rate_bin_size=firing_rate_bin_size,
                 use_welch=use_welch, welch_segments=welch_segments,
-                freq_window=freq_window, freq_resolution=freq_resolution,
-                band_halfwidth=band_halfwidth, ref_bandwidth=ref_bandwidth,
+                freq_window=freq_window,
                 force_recompute=force_recompute)
             target_data[target] = (dVm_values, snr)
         except FileNotFoundError as err:
@@ -1413,12 +1361,10 @@ def plot_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
         print(f"Target: {target_label}")
         print("postsynaptic FR: ", fr)
 
-        # Column 3: band-integrated SNR against a fixed reference bandwidth
-        snr_label = (f"SNR (B$_\\mathrm{{ref}}$ = {ref_bandwidth:g} Hz)"
-                     if freq_resolution is not None else "SNR (peak ratio)")
+        # Column 3: peak-bin SNR over the local median noise floor
         ax_snr = fig.add_subplot(n_rows, n_cols, row * n_cols + 3,
                                  xlabel=r"target stim d$V_{\rm m}$ (mV)",
-                                 ylabel=snr_label,
+                                 ylabel="SNR (peak ratio)",
                                  sharey=col_axes[3])
         col_axes[3] = col_axes[3] or ax_snr
         _set_log_scale(ax_snr, all_snr_fr_beat)
@@ -1455,14 +1401,9 @@ def plot_snr_vs_target_stim_dVm(noise_type="ou", noise_level_Vm=5.0,
     mark_subplots(fig.axes, ypos=1.05)
     os.makedirs("figures", exist_ok=True)
     target_tag = "_".join(valid_targets) if len(valid_targets) > 1 else valid_targets[0]
-    if freq_resolution is not None:
-        analysis_tag = (f"_df{freq_resolution}_band{band_halfwidth}"
-                        f"_Bref{ref_bandwidth}")
-    else:
-        analysis_tag = ""
     out_name = join("figures",
                     f"snr_vs_target_stim_dVm_{target_tag}_{noise_type}_{noise_level_Vm}_"
-                    f"{carrier_f}_{beat_f}_dt{dt}w{w}_g{g}{analysis_tag}.pdf")
+                    f"{carrier_f}_{beat_f}_dt{dt}w{w}_g{g}.pdf")
     plt.savefig(out_name, dpi=150)
     print(f"Saved figure to '{out_name}'")
     return fig
@@ -1497,13 +1438,10 @@ if __name__ == "__main__":
                         g=g,
                         stim_target=stim_target,
                         save_dir="results",
+                        # Unaveraged periodogram, peak-bin SNR over the local
+                        # median noise floor (as in all other figures).
                         use_welch=False,
                         welch_segments=4,
-                        # Fixed-resolution, band-integrated SNR (as in Fig. 1
-                        # and Fig. 2). B_ref must be stated in the caption.
-                        freq_resolution=None,
-                        band_halfwidth=None,
-                        ref_bandwidth=None,
                         force_recompute=False,
                     )
                 except FileNotFoundError as err:
@@ -1571,9 +1509,7 @@ if __name__ == "__main__":
                     stim_target=stim_target,
                     save_dir="results",
                     use_welch=False,
-                    freq_resolution=None,
                     freq_window=5,
-                    band_halfwidth=None,
                     welch_segments=4,
                 )
             except FileNotFoundError as err:

@@ -14,10 +14,9 @@ The input spike trains are generated ONCE (generate_input_spike_trains) and
 replayed through spike_generators in every simulation, so the synaptic input
 times are identical across all cases. The cases are:
 
-    reference : very fast synapses, single fixed delay, no Vm noise, no spikes
-    tau_syn   : realistic synaptic time constant
+    reference : single fixed delay, no Vm noise, no spikes (tau_syn = 2 ms)
     delay_std : 1 ms std on the synaptic delays
-    Vm noise  : 1 mV std noise on the membrane potential
+    Vm noise  : 0.05 mV std noise on the membrane potential
     spikes    : spike threshold lowered to -50 mV (occasional spikes)
 
 each differing from the reference by exactly one modification.
@@ -39,7 +38,6 @@ from scipy.signal import welch
 from single_cell_simulations import (
     find_noise_std,
     calculate_non_welch_snr_and_zscore,
-    return_freq_and_psd,
     simplify_axes,
     _apply_nb_style
 )
@@ -329,16 +327,6 @@ def plot_synaptic_input_results(case_results, input_freqs, resolution,
 
     input_freqs = [20, 2000]
 
-    def _psd_non_welch(sig):
-        freqs, psd = return_freq_and_psd(resolution, sig)
-        psd = psd[0]
-        #nperseg = len(sig) // welch_segments
-        #freqs, psd = welch(sig, fs=1000. / resolution,
-                           # nperseg=nperseg, noverlap=nperseg // 2)
-        mask = (freqs > 0) & (freqs < max_f)
-        return freqs[mask], psd[mask]
-
-
     def _psd(sig):
         nperseg = len(sig) // welch_segments
         freqs, psd = welch(sig, fs=1000. / resolution,
@@ -347,7 +335,6 @@ def plot_synaptic_input_results(case_results, input_freqs, resolution,
         return freqs[mask], psd[mask]
 
 
-    # psds = [(_psd_non_welch(res["I_syn"]), _psd_non_welch(res["Vm"])) for _, res in case_results]
     psds = [(_psd(res["I_syn"]), _psd(res["Vm"])) for _, res in case_results]
 
     n_cases = len(case_results)
@@ -454,7 +441,7 @@ if __name__ == "__main__":
     )
     inputs = generate_input_spike_trains(**input_params)
 
-    # Reference: very fast synapses, one shared delay, no noise, no spikes.
+    # Reference: one shared delay, no noise, no spikes.
     reference = dict(
         sim_time=sim_time,
         syn_weight=10.0,

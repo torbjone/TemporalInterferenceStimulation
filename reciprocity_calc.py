@@ -11,7 +11,6 @@ from lfpykit import CurrentDipoleMoment
 from lfpykit.eegmegcalc import NYHeadModel
 #from brainsignals import neural_simulations as ns
 #from brainsignals.plotting_convention import simplify_axes, mark_subplots
-from single_cell_simulations import return_freq_and_psd
 import ssl
 import json
 import shutil
@@ -93,7 +92,6 @@ for freq in stim_freqs:
     stim_current += np.sin(2 * np.pi * freq * tvec / 1000. + np.random.uniform(0, 2 * np.pi))
 
 input_idx = 0
-input_amp = 1e6  # nA
 
 make_passive = True
 
@@ -227,70 +225,10 @@ def return_allen_cell_model(model_id, dt, tstop, cutoff, make_passive=False):
     return cell
 
 
-def return_hay_cell(tstop, dt, cutoff, make_passive=False):
-    if not os.path.isfile(join(hay_folder, 'morphologies', 'cell1.asc')):
-        ns.download_hay_model()
-    #
-    # if make_passive:
-    #     cell_params = {
-    #         'morphology': join(hay_folder, 'morphologies', 'cell1.asc'),
-    #         'passive': True,
-    #         'passive_parameters': {"g_pas": 1 / 15000,
-    #                                "e_pas": -70.},
-    #         'nsegs_method': "lambda_f",
-    #         "Ra": 100,
-    #         "cm": 1.0,
-    #         "lambda_f": 100,
-    #         'dt': dt,
-    #         'tstart': 0,
-    #         'tstop': tstop + cutoff,
-    #         'v_init': -70,
-    #         'pt3d': True,
-    #         'extracellular': True,
-    #     }
-    #
-    #     cell = LFPy.Cell(**cell_params)
-    #     cell.set_rotation(x=4.729, y=-3.166)
-    #
-    #     return cell
-    # else:
-    if not hasattr(neuron.h, "CaDynamics_E2"):
-        neuron.load_mechanisms(join(hay_folder, 'mod'))
-    cell_params = {
-        'morphology': join(hay_folder, "morphologies", "cell1.asc"),
-        'templatefile': [join(hay_folder, 'models', 'L5PCbiophys3.hoc'),
-                         join(hay_folder, 'models', 'L5PCtemplate.hoc')],
-        'templatename': 'L5PCtemplate',
-        'templateargs': join(hay_folder, 'morphologies', 'cell1.asc'),
-        'passive': False,
-        'nsegs_method': None,
-        'dt': dt,
-        'tstart': 0,
-        'tstop': tstop + cutoff,
-        'v_init': -75,
-        'celsius': 34,
-        'pt3d': True,
-        'extracellular': True,
-    }
-
-    cell = LFPy.TemplateCell(**cell_params)
-
-    if make_passive:
-        remove_list = ["Nap_Et2", "NaTa_t", "NaTs2_t", "SKv3_1", "SK_E2", "K_Tst", "K_Pst", "KdShu2007",
-                       "Im", "Ih", "CaDynamics_E2", "Ca_LVAst", "Ca", "Ca_HVA", 'StochKv']
-        ns.remove_active_mechanisms(remove_list, cell)
-
-    cell.set_rotation(x=4.729, y=-3.166)
-    return cell
-
-
 def return_cell_model(tstop, dt, cutoff, make_passive, cell_name, rotation=None):
     neuron.h("forall delete_section()")
 
-    if cell_name == "hay":
-        cell = return_hay_cell(tstop, dt, cutoff,
-                               make_passive=make_passive)
-    elif "allen" in cell_name:
+    if "allen" in cell_name:
         cell_id = cell_name.split("_")[1]
         cell = return_allen_cell_model(cell_id, dt, tstop, cutoff,
                                        make_passive=make_passive)

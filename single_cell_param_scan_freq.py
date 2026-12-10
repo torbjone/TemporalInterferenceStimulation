@@ -5,10 +5,10 @@ frequency) for the single-cell model in single_cell_simulations.py.
 
 This is a variant of single_cell_param_scan.py. There the stimulation strength
 (target_stim_dVm) and noise level (noise_level_Vm) were scanned at a fixed
-1000/1020 Hz carrier pair. Here it is the other way round: the stimulus is
+2000/2020 Hz carrier pair. Here it is the other way round: the stimulus is
 still a two-frequency (temporal-interference) drive, but now the *carrier
 frequency* and the *beat frequency* are scanned while the stimulation strength
-and noise level are held constant (target_stim_dVm=0.3 mV, noise_level_Vm=4 mV).
+and noise level are held constant (target_stim_dVm=0.3 mV, noise_level_Vm=5 mV).
 
 For each (carrier_freq, beat_freq) grid point the two carriers are placed at
 ``[carrier_freq, carrier_freq + beat_freq]`` so the firing-rate envelope beats
@@ -36,14 +36,12 @@ from single_cell_simulations import (
     mark_subplots
 )
 # analyze_firing_rate is identical to the one used by the strength/noise scan.
-from single_cell_param_scan import (analyze_firing_rate, _octave_levels,
-                                    snr_ref_from_band_ratio)
+from single_cell_param_scan import analyze_firing_rate, _octave_levels
 
 
 def run_param_scan(carrier_freqs, beat_freqs, const_params,
                    firing_rate_bin_size=None, use_welch=False, welch_segments=4,
-                   freq_resolution=0.005, band_halfwidth=0.05,
-                   freq_window=5.0, ref_bandwidth=0.01,
+                   freq_window=5.0,
                    save_dir="results/param_scan_freq"):
     """Run the 2D carrier x beat scan and return (firing_rate, fr_power, fr_SNR).
 
@@ -80,21 +78,18 @@ def run_param_scan(carrier_freqs, beat_freqs, const_params,
             plot_single_cell_results(results, sim_params, fig_folder="param_scan_freq_figs",
                                      use_welch=use_welch, welch_segments=welch_segments)
             # The analysis frequency is this grid point's beat frequency.
-            power, snr, snr2 = analyze_firing_rate(
+            power, snr_res = analyze_firing_rate(
                 results, const_params["sim_time"], beat,
                 use_welch=use_welch, welch_segments=welch_segments,
                 bin_size=firing_rate_bin_size,
-                freq_resolution=freq_resolution,
-                band_halfwidth=band_halfwidth,
-                freq_window=freq_window,
-                ref_bandwidth=ref_bandwidth)
+                freq_window=freq_window)
 
             firing_rate[i, j] = results["firing_rate"]
             fr_power[i, j] = power
-            fr_SNR[i, j] = snr2["snr_ref"]
-            fr_z_score[i, j] = snr2["z_score"]
-            print("comparison old, ref SNR: ", snr, snr2["snr_ref"])
-            print("z_score: ", snr2["z_score"])
+            fr_SNR[i, j] = snr_res["snr_peak_ratio"]
+            fr_z_score[i, j] = snr_res["z_score"]
+            print("SNR: ", snr_res["snr_peak_ratio"])
+            print("z_score: ", snr_res["z_score"])
 
     return firing_rate, fr_power, fr_SNR, fr_z_score
 
@@ -102,8 +97,7 @@ def run_param_scan(carrier_freqs, beat_freqs, const_params,
 def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
                     carrier_freqs, beat_freqs,
                     save_name="param_scan_freq.png",
-                    snr_levels=None, fr_power_levels=None, n_levels=14,
-                    ref_bandwidth=0.01):
+                    snr_levels=None, fr_power_levels=None, n_levels=14):
     """Plot the three scan matrices as filled contour panels (contourf).
 
     Carrier frequency is placed on the x-axis and beat frequency on the y-axis.
@@ -114,13 +108,10 @@ def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
     colour scale is matched to them, with labelled contour lines overlaid); it
     defaults to a log-spaced set if not given. The firing-rate and power panels
     use `n_levels` automatically-placed levels."""
-    # Octave-spaced levels spanning the data: the power and SNR panels now show
-    # resolution-independent band-integrated measures (see
-    # analyze_firing_rate), whose absolute scale depends on the firing rate, so
-    # the levels are derived from the data rather than hard-coded.
+    # Octave-spaced levels spanning the data: the absolute scale of the power
+    # and SNR panels depends on the firing rate, so the levels are derived
+    # from the data rather than hard-coded.
     if snr_levels is None:
-        # snr_ref = 0 means "no line", so (unlike the band ratio) there is no
-        # natural floor at 1; the level range is capped by _octave_levels.
         snr_levels = _octave_levels(fr_SNR)
     if fr_power_levels is None:
         fr_power_levels = _octave_levels(fr_power)
@@ -136,13 +127,14 @@ def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
     X, Y = np.meshgrid(carrier_freqs, beat_freqs)
 
     # (matrix, title, levels, log_scale) - the SNR panel uses manual levels on
-    # a logarithmic colour scale; the others use automatic linear levels.
+    # a logarithmic colour scale; the others use automatic linear levels. The
+    # matrices hold the peak-bin PSD and the peak/median SNR of
+    # calculate_non_welch_snr_and_zscore.
     panels = [
         (firing_rate, "firing rate (Hz)", fr_levels, False, "Hz"),
-        (fr_power, "firing-rate power at beat frequency", fr_psd_levels, True, "(spikes/s)²"),
-        (fr_SNR, "firing-rate SNR at beat frequency\n"
-                 f"(B$_\\mathrm{{ref}}$ = {ref_bandwidth:g} Hz)",
-         snr_levels, True, ''),
+        (fr_power, "firing-rate power at beat frequency", fr_psd_levels, True,
+         "(spikes/s)²/Hz"),
+        (fr_SNR, "firing-rate SNR at beat frequency", snr_levels, True, ''),
         # (fr_z_score, "z-score for peak at beat frequency", z_score_levels, False, ''),
     ]
 
@@ -221,24 +213,14 @@ if __name__ == "__main__":
     beat_freqs = np.linspace(10, 100, 10)         # Hz
 
     rerun_scan = False
-    # Fixed frequency resolution (df) + band-integrated SNR/z-score, which is
-    # independent of df (see calculate_band_snr_and_zscore), as in Fig. 1.
-    freq_resolution = 0.005
-    band_halfwidth = 0.05
-    # Reference noise bandwidth for the SNR panel (must be stated in the
-    # caption); the line power is compared with the noise power in B_ref.
-    ref_bandwidth = 0.01
-    if freq_resolution is not None:
-        welch_addon = f"_df{freq_resolution}_band{band_halfwidth}"
-    else:
-        welch_addon = f"_welch_{welch_segments}" if use_welch else ""
+    # The SNR is the peak-bin power over the local median noise floor
+    # (calculate_non_welch_snr_and_zscore), the same measure as in Figs 1, 3,
+    # 4 and S4.
+    welch_addon = f"_welch_{welch_segments}" if use_welch else ""
     if rerun_scan:
         firing_rate, fr_power, fr_SNR, fr_z_score = run_param_scan(
             carrier_freqs, beat_freqs, const_params, use_welch=use_welch,
-            welch_segments=welch_segments,
-            freq_resolution=freq_resolution,
-            band_halfwidth=band_halfwidth,
-            ref_bandwidth=ref_bandwidth)
+            welch_segments=welch_segments)
 
 
         # Store the matrices (with their axes) for later reuse.
@@ -249,7 +231,6 @@ if __name__ == "__main__":
                  firing_rate=firing_rate,
                  fr_power=fr_power,
                  fr_SNR=fr_SNR,
-                 ref_bandwidth=ref_bandwidth,
                  fr_z_score=fr_z_score,)
     else:
         # Load the matrices (and their axes) from the previously saved scan.
@@ -261,21 +242,9 @@ if __name__ == "__main__":
             fr_power = data["fr_power"]
             fr_SNR = data["fr_SNR"]
             fr_z_score = data["fr_z_score"]
-            stored_ref_bandwidth = (float(data["ref_bandwidth"])
-                                    if "ref_bandwidth" in data else None)
         print(f"Loaded scan matrices from '{matrix_path}'")
-        if stored_ref_bandwidth is None and freq_resolution is not None:
-            # Older files stored snr_band_ratio; convert to the fixed-reference
-            # bandwidth SNR instead of re-running the scan.
-            fr_SNR = snr_ref_from_band_ratio(
-                fr_SNR, band_halfwidth=band_halfwidth,
-                freq_resolution=freq_resolution,
-                ref_bandwidth=ref_bandwidth)
-            print(f"Converted stored snr_band_ratio to snr_ref "
-                  f"(B_ref = {ref_bandwidth} Hz)")
 
     plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
                     carrier_freqs, beat_freqs,
                     n_levels=6,
-                    ref_bandwidth=ref_bandwidth,
                     save_name=f"param_scan_freq_dt:{dt}{welch_addon}.pdf")

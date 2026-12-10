@@ -35,7 +35,6 @@ from single_cell_simulations import (
     find_spike_rate,
     return_freq_and_psd,
     calculate_non_welch_snr_and_zscore,
-    compute_SNR,
     simplify_axes,
     mark_subplots,
     _apply_nb_style,
@@ -407,13 +406,10 @@ def plot_network_results(results, sim_params,
         freqs_net, psd_net = return_freq_and_psd(net_times, net_drive)
         psd_net = psd_net[0]
 
-    # snr_net_old = compute_SNR(freqs_net, psd_net, stim_freq)
-    snr_net_old = compute_SNR(freqs_net, psd_net, stim_freq)
+    snr_net_res = calculate_non_welch_snr_and_zscore(freqs_net, psd_net,
+                                                     stim_freq, freq_window=5)
 
-    snr_net_res = calculate_spectral_snr_and_zscore(freqs_net, psd_net, stim_freq, freq_window=5)
-
-    print("Old SNR: ", snr_net_old)
-    print("New calc: ", snr_net_res)
+    print("SNR: ", snr_net_res)
 
     snr_net_E = snr_net_res['snr_peak_ratio']
 
@@ -515,7 +511,7 @@ def analyze_pop_size_duration(results, pop_sizes, durations,
 
     For each (n, T) the spikes are binned into a population rate with
     `bin_size` (ms), the PSD is computed with return_freq_and_psd and the
-    peak SNR / z-score is read off with calculate_spectral_snr_and_zscore.
+    peak SNR / z-score is read off with calculate_non_welch_snr_and_zscore.
     `pop_sizes` and `durations` (s) must not exceed those of the simulation;
     choose durations with analysis_freq * T an integer, so the analysis
     frequency falls exactly on a frequency bin.
