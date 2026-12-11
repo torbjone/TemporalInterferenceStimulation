@@ -97,7 +97,8 @@ def run_param_scan(carrier_freqs, beat_freqs, const_params,
 def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
                     carrier_freqs, beat_freqs,
                     save_name="param_scan_freq.png",
-                    snr_levels=None, fr_power_levels=None, n_levels=14):
+                    snr_levels=None, fr_power_levels=None, n_levels=14,
+                    axes=None):
     """Plot the three scan matrices as filled contour panels (contourf).
 
     Carrier frequency is placed on the x-axis and beat frequency on the y-axis.
@@ -112,14 +113,17 @@ def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
     # and SNR panels depends on the firing rate, so the levels are derived
     # from the data rather than hard-coded.
     if snr_levels is None:
-        snr_levels = _octave_levels(fr_SNR)
+        # snr_levels = _octave_levels(fr_SNR)
+        print(np.min(fr_SNR), np.max(fr_SNR))
+        snr_levels = np.linspace(0, 500, 11)
     if fr_power_levels is None:
-        fr_power_levels = _octave_levels(fr_power)
-    fr_levels = np.linspace(np.nanmin(firing_rate), np.nanmax(firing_rate), 7)
+        print(np.min(fr_power), np.max(fr_power))
+        fr_power_levels = np.linspace(150, 2300, 11)#_octave_levels(fr_power)
+    fr_levels = np.linspace(3.2, 3.4, 6)
     fr_psd_levels = np.asarray(fr_power_levels, dtype=float)
-    snr_levels = np.asarray(snr_levels, dtype=float)
+    # snr_levels = np.asarray(snr_levels, dtype=float)
 
-    z_score_levels = np.linspace(0, 150, 11)
+    # z_score_levels = np.linspace(0, 150, 11)
 
     # Grid of data coordinates: x = carrier frequency, y = beat frequency. Each
     # matrix is transposed from [carrier, beat] to [beat, carrier] to match
@@ -132,17 +136,20 @@ def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
     # calculate_non_welch_snr_and_zscore.
     panels = [
         (firing_rate, "firing rate (Hz)", fr_levels, False, "Hz"),
-        (fr_power, "firing-rate power at beat frequency", fr_psd_levels, True,
-         "(spikes/s)²/Hz"),
-        (fr_SNR, "firing-rate SNR at beat frequency", snr_levels, True, ''),
+        (fr_power, "firing-rate power at beat frequency", fr_psd_levels, False,
+         "|firing rate|²/Hz"),
+        (fr_SNR, "firing-rate SNR at beat frequency", snr_levels, False, ''),
         # (fr_z_score, "z-score for peak at beat frequency", z_score_levels, False, ''),
     ]
 
-
-    print(fr_SNR)
-
-    fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
-    fig.subplots_adjust(wspace=0.4, left=0.04, right=0.95, bottom=0.13, top=0.93)
+    # `axes` allows drawing the row into an existing figure (used by
+    # make_figure_2.make_combined_figure); standalone mode creates its own.
+    standalone = axes is None
+    if standalone:
+        fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
+        fig.subplots_adjust(wspace=0.4, left=0.04, right=0.95, bottom=0.13, top=0.93)
+    else:
+        fig = axes[0].figure
 
     for ax, (matrix, title, levels, log_scale, label) in zip(axes, panels):
         Z = matrix.T
@@ -150,11 +157,10 @@ def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
             # Match the colour normalisation to the manual level range; extend
             # both ends so out-of-range cells still get the end colours.
             norm = LogNorm(vmin=levels[0], vmax=levels[-1])
-            cf = ax.contourf(X, Y, np.abs(Z), levels=levels, norm=norm, cmap="PuBuGn_r",
-                             extend="both")
+            cf = ax.contourf(X, Y, np.abs(Z), levels=levels, norm=norm, cmap="PuBuGn_r")
             # Overlay labelled contour lines for readability.
             cl = ax.contour(X, Y, np.abs(Z), levels=levels, colors="k",
-                            linewidths=0.4, extend="both")
+                            linewidths=0.4)
             ax.clabel(cl, fmt="%g", fontsize=10)
         else:
             cf = ax.contourf(X, Y, Z, levels=levels, cmap="PuBuGn_r")
@@ -179,9 +185,10 @@ def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
         ax.plot(2000, 20, '*', c='orange', ms=8)
 
     simplify_axes(list(axes))
-    mark_subplots(list(axes), "DEF", ypos=1.05)
-    fig.savefig(join("figures", save_name), dpi=150)
-    print(f"\nSaved figure to '{save_name}'")
+    if standalone:
+        mark_subplots(list(axes), "DEF", ypos=1.05)
+        fig.savefig(join("figures", save_name), dpi=150)
+        print(f"\nSaved figure to '{save_name}'")
     return fig
 
 

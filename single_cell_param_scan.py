@@ -128,7 +128,7 @@ def run_param_scan(target_stim_dVms, noise_level_Vms, const_params,
     return firing_rate, fr_power, fr_SNR, fr_z_score
 
 
-def _octave_levels(matrix, lo_floor=None, n_min=5, n_max=9):
+def _octave_levels(matrix, lo_floor=None, n_min=6, n_max=12):
     """Octave-spaced (factor-2) contour levels spanning the finite, positive
     values of `matrix`, for use with a logarithmic colour scale.
 
@@ -156,7 +156,8 @@ def _octave_levels(matrix, lo_floor=None, n_min=5, n_max=9):
 def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
                     target_stim_dVms, noise_level_Vms,
                     analysis_freq=20.0, save_name="param_scan.png",
-                    snr_levels=None, fr_power_levels=None, n_levels=14):
+                    snr_levels=None, fr_power_levels=None, n_levels=15,
+                    axes=None):
     """Plot the three scan matrices as filled contour panels (contourf).
 
     Noise level is placed on the x-axis and target stim dVm on the y-axis. The
@@ -171,34 +172,41 @@ def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
     # The absolute scale depends on the firing rate and the stimulation
     # strength, so the levels are derived from the data rather than hard-coded.
     if snr_levels is None:
-        snr_levels = _octave_levels(fr_SNR)
+        print(np.min(fr_SNR), np.max(fr_SNR))
+        snr_levels = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]#np.logspace(0, 3, 9)#_octave_levels(fr_SNR)
     if fr_power_levels is None:
-        fr_power_levels = _octave_levels(fr_power)
-    fr_levels = np.asarray(fr_power_levels, dtype=float)
-    snr_levels = np.asarray(snr_levels, dtype=float)
-    z_score_levels = np.logspace(0., 3, 10)
-    print(f"z_score_levels: {z_score_levels}")
+        print(np.min(fr_power), np.max(fr_power))
+        # fr_power_levels = _octave_levels(fr_power)
+        fr_power_levels = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384]#np.logspace(1, 4.2, 10)
 
+    fr_levels = np.linspace(0, 35, n_levels)
+
+    fr_power_levels = np.asarray(fr_power_levels, dtype=float)
+    snr_levels = np.asarray(snr_levels, dtype=float)
 
     # Grid of data coordinates: x = noise level, y = target stim dVm. Each
     # matrix is transposed from [noise, dVm] to [dVm, noise] to match (Y, X).
     X, Y = np.meshgrid(noise_level_Vms, target_stim_dVms)
 
-    print(fr_power)
     # (matrix, title, levels, log_scale) - the SNR panel uses manual levels on
     # a logarithmic colour scale; the others use automatic linear levels. The
     # matrices hold the peak-bin PSD and the peak/median SNR of
     # calculate_non_welch_snr_and_zscore.
     panels = [
-        (firing_rate, "Firing rate (Hz)", n_levels, False, "Hz"),
-        (fr_power, f"Firing-rate power at {analysis_freq:.0f} Hz", fr_levels,
-         True, "(spikes/s)²/Hz"),
-        (fr_SNR, f"Firing-rate SNR at {analysis_freq:.0f} Hz", snr_levels, True, ''),
-        # (fr_z_score, "z-score for peak at beat frequency", z_score_levels,True, ''),
+        (firing_rate, "firing rate (Hz)", fr_levels, False, "Hz"),
+        (fr_power, f"firing-rate power at {analysis_freq:.0f} Hz", fr_power_levels,
+         True, "|firing rate|²/Hz"),
+        (fr_SNR, f"firing-rate SNR at {analysis_freq:.0f} Hz", snr_levels, True, ''),
     ]
 
-    fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
-    fig.subplots_adjust(wspace=0.4, left=0.04, right=0.95, bottom=0.13, top=0.93)
+    # `axes` allows drawing the row into an existing figure (used by
+    # make_figure_2.make_combined_figure); standalone mode creates its own.
+    standalone = axes is None
+    if standalone:
+        fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
+        fig.subplots_adjust(wspace=0.4, left=0.04, right=0.95, bottom=0.13, top=0.93)
+    else:
+        fig = axes[0].figure
 
     for ax, (matrix, title, levels, log_scale, label) in zip(axes, panels):
         Z = matrix.T
@@ -206,12 +214,12 @@ def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
             # Match the colour normalisation to the manual level range; extend
             # both ends so out-of-range cells still get the end colours.
             norm = LogNorm(vmin=levels[0], vmax=levels[-1])
-            cf = ax.contourf(X, Y, np.abs(Z), levels=levels, norm=norm, cmap="PuBuGn_r",
-                             extend="both")
+            cf = ax.contourf(X, Y, np.abs(Z), levels=levels, norm=norm, cmap="PuBuGn_r", extend="both")
             # Overlay labelled contour lines for readability.
-            cl = ax.contour(X, Y, np.abs(Z), levels=levels, colors="k", linewidths=0.4, extend="both")
+            cl = ax.contour(X, Y, np.abs(Z), levels=levels, colors="k", linewidths=0.4)
             ax.clabel(cl, fontsize=10)
         else:
+            print(levels)
             cf = ax.contourf(X, Y, Z, levels=levels, cmap="PuBuGn_r")
 
             cl = ax.contour(X, Y, Z, levels=levels, colors="k", linewidths=0.4)
@@ -224,16 +232,17 @@ def plot_param_scan(firing_rate, fr_power, fr_SNR, fr_z_score,
            cbar = fig.colorbar(cf, ax=ax, fraction=0.046, pad=0.04)
            cbar.set_ticks(levels)
            cbar.set_ticklabels([f"{l:g}" for l in levels])
-
         else:
            cbar = fig.colorbar(cf, ax=ax, fraction=0.046, pad=0.04, label="")
+
         cbar.set_label(label, labelpad=-1)
         ax.plot(5, 0.3, '*', c='orange', ms=8)
 
     simplify_axes(list(axes))
-    mark_subplots(list(axes), ypos=1.05)
-    fig.savefig(join("figures", save_name), dpi=150)
-    print(f"\nSaved figure to '{save_name}'")
+    if standalone:
+        mark_subplots(list(axes), ypos=1.05)
+        fig.savefig(join("figures", save_name), dpi=150)
+        print(f"\nSaved figure to '{save_name}'")
     return fig
 
 

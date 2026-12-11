@@ -976,7 +976,7 @@ def plot_combined_single_cell_examples(fig_1_list, max_f=2200, tlim=[6, 6.2],
         ax_vm_psd = fig.add_subplot(gs[row + 1, :2], xlim=[1, max_f], xlabel="frequency [Hz]",
                                     ylabel=r"PSD [$\mathrm{mV}^2/\mathrm{Hz}$]", ylim=[1e-6, 1e1])
         ax_fr_psd = fig.add_subplot(gs[row + 1, 2:], xlim=[1, max_f], xlabel="frequency [Hz]",
-                                    ylabel=r"PSD [$\mathrm{spikes}^2/\mathrm{Hz}$]", ylim=[1e-1, 1e3])
+                                    ylabel=r"$|\mathrm{firing\ rate}|^2/\mathrm{Hz}$", ylim=[1e-1, 1e3])
 
         results = run_single_cell_simulation(**sim_params)
 
@@ -1117,9 +1117,9 @@ def plot_combined_single_cell_examples(fig_1_list, max_f=2200, tlim=[6, 6.2],
                                     ylabel=r"PSD [$\mathrm{mV}^2/\mathrm{Hz}$]", )
 
         ax_fr_zoom_1 = fig.add_subplot(gs[-1, 2], xlabel="frequency [Hz]",
-                                    ylabel=r"PSD [$\mathrm{spikes}^2/\mathrm{Hz}$]", )
+                                    ylabel=r"$|\mathrm{firing\ rate}|^2/\mathrm{Hz}$", )
         ax_fr_zoom_2 = fig.add_subplot(gs[-1, 3], xlabel="frequency [Hz]",
-                                    ylabel=r"PSD [$\mathrm{spikes}^2/\mathrm{Hz}$]", )
+                                    ylabel=r"$|\mathrm{firing\ rate}|^2/\mathrm{Hz}$", )
 
         for freqs_fr, fr_psd, color in fr_for_inset:
             m_carrier_fr = (freqs_fr >= lo_carrier) & (freqs_fr <= hi_carrier)
