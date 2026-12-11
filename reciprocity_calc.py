@@ -327,31 +327,6 @@ def return_cell_model(tstop, dt, cutoff, make_passive, cell_name, rotation=None)
     return cell
 
 
-def make_sinusoidal_current_stimuli(cell, input_idx, freqs,
-                                    tvec, input_scaling=0.001):
-
-    I = np.zeros(len(tvec))
-    for freq in freqs:
-        I += np.cos(2 * np.pi * freq * tvec/1000.)
-    input_array = input_scaling * I
-    noise_vec = neuron.h.Vector(input_array)
-
-    i = 0
-    syn = None
-    for sec in cell.allseclist:
-        for seg in sec:
-            if i == input_idx:
-                print("Input inserted in ", sec.name())
-                syn = neuron.h.ISyn(seg.x, sec=sec)
-            i += 1
-    if syn is None:
-        raise RuntimeError("Wrong stimuli index")
-    syn.dur = 1E9
-    syn.delay = 0
-    noise_vec.play(syn._ref_amp, cell.dt)
-    return cell, syn, noise_vec
-
-
 def return_freq_and_amplitude(tvec, sig):
     """ Returns the amplitude and frequency of the input signal"""
     import scipy.fftpack as ff
@@ -398,22 +373,6 @@ def simplify_axes(axes):
         ax.spines['right'].set_visible(False)
         ax.get_xaxis().tick_bottom()
         ax.get_yaxis().tick_left()
-
-
-def _euler_xyz_matrix(rotation):
-    """Rotation matrix equivalent to LFPy's set_rotation(x, y, z, 'xyz'),
-    which applies Rz(z) Ry(y) Rx(x) to the geometry."""
-    rx, ry, rz = rotation
-    Rx = np.array([[1, 0, 0],
-                   [0, np.cos(rx), -np.sin(rx)],
-                   [0, np.sin(rx), np.cos(rx)]])
-    Ry = np.array([[np.cos(ry), 0, np.sin(ry)],
-                   [0, 1, 0],
-                   [-np.sin(ry), 0, np.cos(ry)]])
-    Rz = np.array([[np.cos(rz), -np.sin(rz), 0],
-                   [np.sin(rz), np.cos(rz), 0],
-                   [0, 0, 1]])
-    return Rz @ Ry @ Rx
 
 
 def _rotation_matrix(d):

@@ -42,20 +42,6 @@ from single_cell_simulations import (
 )
 
 
-def _draw_delays(n, mean, std, resolution, rng):
-    """Draw `n` synaptic delays (ms) from a normal distribution, clipped to be
-    at least one time step and rounded onto the resolution grid (both required
-    by NEST). With std <= 0 every delay equals `mean` (rounded to the grid)."""
-    if std > 0:
-        delays = rng.normal(mean, std, size=n)
-    else:
-        delays = np.full(n, float(mean))
-    # Round to the resolution grid and enforce delay >= resolution.
-    delays = np.round(delays / resolution) * resolution
-    delays = np.maximum(delays, resolution)
-    return delays
-
-
 def run_network_simulation(pop_size=100,
                            sim_time=10e3,
                            f_values=[1000, 1020],
@@ -563,18 +549,6 @@ def analyze_pop_size_duration(results, pop_sizes, durations,
     return snr, z_score, mean_rate
 
 
-def _log_levels(matrix, vmin=1.):
-    """1-2-5 log-spaced contour levels from `vmin` up to the largest finite
-    value of `matrix` (at least two levels)."""
-    vmax = np.nanmax(matrix)
-    levels = [m * 10.**k for k in range(int(np.floor(np.log10(vmin))),
-                                         int(np.ceil(np.log10(max(vmax, vmin)))) + 1)
-              for m in (1, 2, 5)]
-    levels = [l for l in levels if vmin <= l]
-    n_keep = next((i + 1 for i, l in enumerate(levels) if l >= vmax), len(levels))
-    return np.array(levels[:max(n_keep, 2)])
-
-
 def plot_pop_size_duration_scan(snr, z_score, pop_sizes, durations,
                                 analysis_freq=20.0,  scan_params=None, snr_levels=None,
                                 z_score_levels=None,
@@ -633,12 +607,8 @@ def plot_pop_size_duration_scan(snr, z_score, pop_sizes, durations,
     ax_pop_size = fig.add_subplot(1, 4, 3, xlabel="number of neurons", ylabel="SNR", xticks=[1e2, 1e3, 1e4])
     ax_duration = fig.add_subplot(1, 4, 4, xlabel="duration (s)", ylabel="SNR", xticks=[1e1, 1e2, 1e3])
 
-    #fig, axes = plt.subplots(1, 2, figsize=(10, 4.4))
-    # for ax, (matrix, title, levels) in zip(axes, panels):
-
     Z = snr.T
-    if snr_levels is None:
-        snr_levels = _log_levels(Z)
+
     # Non-positive values (z-score < 0: no peak) are drawn with the
     # lowest colour via extend="both".
     Z_plot = np.where(Z > 0, Z, snr_levels[0] / 10)
@@ -684,20 +654,6 @@ def plot_pop_size_duration_scan(snr, z_score, pop_sizes, durations,
     return fig
 
 
-def plot_spike_histogram(sim_params):
-    results = run_network_simulation(**sim_params)
-    E = results["E"]
-
-    times = np.asarray(E["all_spike_times"])
-    t0 = 5000
-    t1 = 5010
-    mask = (times > t0) & (times < t1)
-
-    plt.hist(times[mask], bins=10)
-    plt.savefig(join("figures", f"spike_histogram_{sim_params["sim_name"]}.png"))
-
-    print(times)
-
 if __name__ == "__main__":
 
     target_stim_dVm = 0.03
@@ -728,11 +684,8 @@ if __name__ == "__main__":
         noise_type=noise_type,
         save_Vm=True,
         save_all_spikes=True,
-
     )
 
-    # plot_spike_histogram(sim_params)
-    # sys.exit()
     run_example = False
     if run_example:
         results = run_network_simulation(**sim_params)
@@ -745,7 +698,6 @@ if __name__ == "__main__":
     pop_sizes = np.array([100, 200, 500,
                           1000, 2000, 5000, 10000])
     durations = np.array([1, 2, 5, 10, 20, 50, 100, 200, 500, 1000])  # s
-
 
     rerun_analysis = False
     matrix_path = join("results", "pop_scan", f"{sim_params['sim_name']}_matrices.npz")
